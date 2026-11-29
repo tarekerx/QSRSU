@@ -3,3 +3,11 @@ python-dotenv>=1.0
 pillow>=10.0
 numpy>=1.26
 openvino-genai>=2025.0
+
+# Dashboard (dashboard/server.py): serves the archive page, its JSON API and
+# the images, and mounts /static for the CSS/JS assets.
+# Jinja2 is deliberately NOT required: the page is an HTMLResponse with two
+# string replacements, so adding a template engine would be an unused
+# dependency. This file is the source of truth for both the bot and the web.
+fastapi>=0.110
+uvicorn[standard]>=0.29

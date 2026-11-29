@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="color-scheme" content="dark" />
+<title>QSRSU — Question Archive</title>
+<!-- Structure only: styles and behaviour live in /static so the browser
+     can cache them separately from this HTML response. -->
+<link rel="stylesheet" href="/static/style.css" />
+</head>
+<body>
+  <header class="page-head">
+    <div>
+      <p class="eyebrow">QSRSU</p>
+      <!-- Edition line: its own element, separate from the h1 below. -->
+      <p class="edition">QUESTION ARCHIVE — <span id="edition-date">—</span></p>
+      <h1>Question Archive</h1>
+    </div>
+    <div class="head-meta">
+      <span class="clock" id="riyadh-clock" title="Riyadh time (Asia/Riyadh)">--:--:--</span>
+      <span class="count"><span id="question-count">__COUNT__</span> questions</span>
+      <button class="refresh-btn" id="refresh-btn" type="button">↻ Refresh</button>
+    </div>
+  </header>
+
+  <main>
+    <!-- The server fills this grid with the cards before sending the page. -->
+    <div class="grid" id="grid">
+<!--QUESTION_CARDS-->
+    </div>
+    <p class="empty" id="empty" hidden>No questions yet.</p>
+  </main>
+
+  <!-- Modal shell. It starts hidden; the JS fills it when a card is clicked. -->
+  <div class="overlay" id="overlay" hidden>
+    <div class="dialog" id="dialog" role="dialog" aria-modal="true" aria-label="Question detail">
+      <button class="close" id="close" type="button" aria-label="Close">✕</button>
+
+      <!-- LEFT: image first, then the question text and options. -->
+      <section class="pane pane-left">
+        <img class="q-image" id="q-image" alt="" />
+        <div class="image-fallback" id="image-fallback" hidden>No image available</div>
+        <p class="q-text" id="q-text"></p>
+        <ul class="options" id="q-options"></ul>
+      </section>
+
+      <!-- RIGHT: starts with only the Reveal Answer button. The answer
+           elements do not exist in the DOM until the button is pressed. -->
+      <section class="pane pane-right" id="answer-zone" aria-live="polite"></section>
+    </div>
+  </div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

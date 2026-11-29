@@ -2,6 +2,7 @@
 
 import json
 import logging
+import re
 
 from google import genai
 from google.genai import errors
@@ -66,22 +67,37 @@ def _strip_code_fences(text: str) -> str:
     return text.strip()
 
 
+def _escape_lone_backslashes(text: str) -> str:
+    """Double any backslash that isn't a valid JSON escape (e.g. LaTeX \\cos).
+
+    Models solving math questions write LaTeX like "\\cos(60^\\circ)" inside
+    JSON strings; "\\c" is not a valid JSON escape, so json.loads rejects the
+    whole document. Escaping only the lone backslashes keeps valid escapes
+    (\\n, \\t, \\\\, \\") untouched while making the text parseable.
+    """
+    return re.sub(r'\\(?!["\\/bfnrtu])', r"\\\\", text)
+
+
 def _parse_json(raw: str):
     """Turn the model's text answer into a Python object, or None."""
     cleaned = _strip_code_fences(raw)
-    try:
-        return json.loads(cleaned)
-    except json.JSONDecodeError:
-        pass
+    # Try the text as-is first, then with lone backslashes escaped (LaTeX).
+    for candidate in (cleaned, _escape_lone_backslashes(cleaned)):
+        try:
+            return json.loads(candidate)
+        except json.JSONDecodeError:
+            pass
 
     # Fallback: keep only the outermost {...} in case the model wrapped the
     # JSON in a sentence ("Here is the JSON: {...}").
     start, end = cleaned.find("{"), cleaned.rfind("}")
     if start != -1 and end > start:
-        try:
-            return json.loads(cleaned[start : end + 1])
-        except json.JSONDecodeError:
-            return None
+        fragment = cleaned[start : end + 1]
+        for candidate in (fragment, _escape_lone_backslashes(fragment)):
+            try:
+                return json.loads(candidate)
+            except json.JSONDecodeError:
+                pass
     return None
 
 

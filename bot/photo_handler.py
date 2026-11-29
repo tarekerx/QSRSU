@@ -8,6 +8,7 @@ from pathlib import Path
 from telegram import Update
 from telegram.ext import ContextTypes
 
+from ai.categories import categorize
 from ai.solver import solve_and_grade
 from ai.transcriber import transcribe_question
 from bot.config import IMAGE_DIR
@@ -19,6 +20,40 @@ logger = logging.getLogger(__name__)
 # points at the project root regardless of the current working directory.
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 IMAGE_DIR_PATH = PROJECT_ROOT / IMAGE_DIR
+
+# Telegram rejects any single message longer than 4096 characters.
+TELEGRAM_MAX_MESSAGE_LENGTH = 4096
+
+
+def _split_message(text: str, limit: int = TELEGRAM_MAX_MESSAGE_LENGTH) -> list[str]:
+    """Split text into chunks of at most `limit` characters.
+
+    Breaks at the last newline (else the last space) inside the limit so
+    lines and words stay intact; only a single word longer than the limit
+    is hard-cut. No content is ever dropped.
+    """
+    chunks = []
+    remaining = text
+    while len(remaining) > limit:
+        window = remaining[: limit + 1]
+        cut = window.rfind("\n")
+        if cut <= 0:
+            cut = window.rfind(" ")
+        if cut <= 0:
+            # No break point available: hard-cut at the limit.
+            chunks.append(remaining[:limit])
+            remaining = remaining[limit:]
+        else:
+            chunks.append(remaining[:cut])
+            remaining = remaining[cut + 1 :]  # skip the separator character
+    chunks.append(remaining)
+    return chunks
+
+
+async def _reply_long(message, text: str) -> None:
+    """Reply with the full text, splitting into several messages if needed."""
+    for chunk in _split_message(text):
+        await message.reply_text(chunk)
 
 
 async def photo_handler(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
@@ -72,19 +107,34 @@ async def photo_handler(update: Update, context: ContextTypes.DEFAULT_TYPE) -> N
         # 6. Store the transcription. `options` is a list, but the column is
         #    TEXT, so it is serialized to a JSON string here; reading it back
         #    is a plain json.loads().
+        #
+        #    Category priority:
+        #      1. the model's answer (it saw the full image, diagrams included);
+        #      2. the keyword rules in ai/categories.py, which only see text.
+        #    We fall back only when the model abstained: "Other" with no
+        #    subcategory. The fallback has no subcategory of its own.
+        category = data.get("category") or "Other"
+        subcategory = data.get("subcategory") or ""
+        if category == "Other" and not subcategory:
+            category = categorize(data["question_text"])
+            subcategory = ""
+
         update_question(
             question_id,
             question_text=data["question_text"],
             options=json.dumps(data["options"], ensure_ascii=False),
+            category=category,
+            subcategory=subcategory,
         )
 
         # 7. Show the user what was read so they can spot a bad extraction.
-        #    Options are a list, so label them A, B, C... while printing.
+        #    The full question_text is sent (never truncated); _reply_long
+        #    splits the message if it exceeds Telegram's length limit.
         lines = [f"Photo received (question #{question_id})."]
-        lines.append(f"Question: {data['question_text'][:300]}")
+        lines.append(f"Question: {data['question_text']}")
         for index, text in enumerate(data["options"]):
             lines.append(f"{chr(ord('A') + index)}) {text}")
-        await update.message.reply_text("\n".join(lines))
+        await _reply_long(update.message, "\n".join(lines))
 
         # 8. Solve with Gemini, using the text already stored in the row (no
         #    image is sent). It does network I/O, so run it in a worker thread
@@ -134,10 +184,12 @@ async def photo_handler(update: Update, context: ContextTypes.DEFAULT_TYPE) -> N
             logger.exception("Failed to write answer for question %s", question_id)
 
         # No grading: we don't read a student answer from the photo, so we
-        # just show the correct answer and why.
-        await update.message.reply_text(
+        # just show the correct answer and why. Sent via _reply_long so a
+        # long explanation is split instead of rejected by Telegram.
+        await _reply_long(
+            update.message,
             f"The correct answer is: {solution['correct_answer']}\n"
-            f"Explanation: {solution['explanation']}"
+            f"Explanation: {solution['explanation']}",
         )
 
     except Exception:

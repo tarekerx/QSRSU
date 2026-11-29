@@ -14,6 +14,8 @@ _ALLOWED_FIELDS = {
     "correct_answer",
     "explanation",
     "created_at",
+    "category",
+    "subcategory",
 }
 
 
@@ -24,8 +26,28 @@ def _connect() -> sqlite3.Connection:
     return conn
 
 
+def _ensure_column(conn: sqlite3.Connection, name: str, ddl: str) -> None:
+    """Add a column to ``questions`` only when it is not already there.
+
+    SQLite has no ``ADD COLUMN IF NOT EXISTS``, so the migration pattern is:
+
+    1. ``PRAGMA table_info(questions)`` returns one row per column, and the
+       column name is at index 1 (``cid, name, type, notnull, dflt, pk``).
+    2. If the name is missing, run ``ALTER TABLE ... ADD COLUMN``.
+    3. If it is present, do nothing.
+
+    This makes ``init_db()`` safe to call on every startup: an existing
+    database is upgraded once, and a brand-new one already has the columns
+    from the ``CREATE TABLE``. Never ``DROP``/recreate -- that would destroy
+    the user's rows.
+    """
+    existing = {row[1] for row in conn.execute("PRAGMA table_info(questions)")}
+    if name not in existing:
+        conn.execute(f"ALTER TABLE questions ADD COLUMN {ddl}")  # noqa: S608
+
+
 def init_db() -> None:
-    """Create the questions table if it doesn't exist."""
+    """Create the questions table and upgrade older databases in place."""
     conn = _connect()
     try:
         conn.execute(
@@ -38,25 +60,70 @@ def init_db() -> None:
                 options TEXT,
                 correct_answer TEXT,
                 explanation TEXT,
-                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                -- Nullable: rows that predate classification keep NULL until
+                -- scripts/backfill_categories.py fills them. No DEFAULT: an
+                -- unknown category must stay unknown, not look like "Other".
+                category TEXT,
+                subcategory TEXT
             )
             """
+        )
+
+        # Existing databases were created before the two columns above, so
+        # add them if needed. Both stay NULL for old rows until backfilled.
+        _ensure_column(conn, "category", "category TEXT")
+        _ensure_column(conn, "subcategory", "subcategory TEXT")
+
+        # The index makes `WHERE category = ?` (dashboard filters) and
+        # `GROUP BY category` cheap once the table grows.
+        conn.execute(
+            "CREATE INDEX IF NOT EXISTS idx_questions_category "
+            "ON questions(category)"
         )
         conn.commit()
     finally:
         conn.close()
 
 
-def create_question(telegram_user_id: int, image_path: str) -> int:
-    """Insert a row with only telegram_user_id and image_path; return the new id."""
+def create_question(
+    telegram_user_id: int,
+    image_path: str,
+    category: str | None = None,
+    subcategory: str | None = None,
+) -> int:
+    """Insert a row; return the new id.
+
+    ``category``/``subcategory`` are trailing optional parameters so existing
+    callers that pass only the first two positional arguments keep working.
+    """
     conn = _connect()
     try:
         cursor = conn.execute(
-            "INSERT INTO questions (telegram_user_id, image_path) VALUES (?, ?)",
-            (telegram_user_id, image_path),
+            "INSERT INTO questions "
+            "(telegram_user_id, image_path, category, subcategory) "
+            "VALUES (?, ?, ?, ?)",
+            (telegram_user_id, image_path, category, subcategory),
         )
         conn.commit()
         return cursor.lastrowid
+    finally:
+        conn.close()
+
+
+def update_category(
+    question_id: int,
+    category: str,
+    subcategory: str | None,
+) -> None:
+    """Set category + subcategory on one row (used by the backfill script)."""
+    conn = _connect()
+    try:
+        conn.execute(
+            "UPDATE questions SET category = ?, subcategory = ? WHERE id = ?",
+            (category, subcategory, question_id),
+        )
+        conn.commit()
     finally:
         conn.close()
 
