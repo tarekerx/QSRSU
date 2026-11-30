@@ -321,3 +321,40 @@ The priority order is **LLM first, keywords second** — because the LLM sees th
 
 
 ---
+
+
+# Day Log — November 30, 2026, 11:47 PM
+
+## Day: Dropping the category system, question navigation, and fixing how math renders
+
+### What I built today
+
+Now to the polishing phase, where I exclude what is not logical and add what is useful. I solved some appearance issues I found:
+
+- **Dropped the whole category system.** The category in the current base is not helpful — it's based on wrong methods of categorization — so I removed all of it: the function, the feature, and the database columns.
+- **Sorted the questions from newest to oldest.** I'm planning to add a flexible sorter where you choose what to sort by.
+- **Added prev/next buttons** for accessing the next and previous questions easily, without going out and re-entering.
+- **Fixed how math symbols appear** in explanations — more on that below.
+
+### Clearing up a misconception
+
+I used to think the weird characters I saw in the explanations (`\pi`, `\times`, `$...$`) were a bug — special characters appearing for no reason.
+
+Actually, they're **LaTeX**. The AI uses LaTeX to express math symbols and operations, so the markup itself was never broken — my frontend just wasn't rendering it. The fix isn't to strip the characters; it's to render them properly. I told the bot:
+
+> Wrap all math in `$...$` for inline or `$$...$$` for display math, using valid LaTeX only. Never write raw backslash commands outside math delimiters, and never mix Unicode symbols with LaTeX in the same expression.
+
+And the prompt I gave it (after reading `HANDOFF.md`):
+
+> Read `HANDOFF.md` and add to the pop-up of the questions a right and left button for accessing the coming questions right after it. It is just changing the ID of the currently viewed question — don't overengineer it, and don't make new GET requests or routes unless it's very important. And remove the category column and the function for it and anything related to it, and when the questions are listed, list them from newest to the oldest.
+
+> Edit the three frontend files — JavaScript, style, and HTML.
+
+### What I learned
+
+If text looks garbled, don't assume it's corrupted — first check whether it's a markup language your UI just doesn't know how to render. The raw text was fine; the display layer was the problem.
+
+### Action items
+
+- [ ] Add a flexible sorter (choose sort by what)
+- [ ] Verify the math renders correctly after the LaTeX fix

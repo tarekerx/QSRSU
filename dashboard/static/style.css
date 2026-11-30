@@ -174,7 +174,7 @@
     gap: 0.85rem;
   }
 
-  /* Compact, uniform archive card: only the id and the category label. */
+  /* Compact, uniform archive card: only the question id. */
   .card {
     display: flex;
     flex-direction: column;
@@ -211,13 +211,6 @@
     font-size: 1.05rem;
     font-weight: 600;
     letter-spacing: 0.04em;
-  }
-
-  .card-cat {
-    font-size: 0.68rem;
-    letter-spacing: 0.14em;
-    text-transform: uppercase;
-    color: var(--amber);
   }
 
   .empty {
@@ -261,7 +254,10 @@
     width: 80vw;
     height: 80vh;
     display: grid;
+    /* The panes fill the dialog; the nav bar gets its own strip at the bottom
+       (grid-template-rows is declared here so `1fr` is the leftover height). */
     grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) auto;
     background: var(--panel);
     border: 1px solid var(--line);
     border-radius: 14px;
@@ -358,6 +354,33 @@
   .opt-letter {
     flex: none;
     font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    color: var(--amber);
+  }
+
+  /* ---------------------------------------------------------------------
+     Math (KaTeX)
+     ---------------------------------------------------------------------
+     KaTeX replaces only $...$/$$...$$ spans; the rest of the text is left
+     untouched. Display math is its own block, so a wide formula scrolls
+     inside the pane instead of widening the dialog. */
+  .katex {
+    font-size: 1.02em;
+  }
+
+  .katex-display {
+    margin: 0.6rem 0;
+    overflow-x: auto;
+    overflow-y: hidden;
+    white-space: normal;
+  }
+
+  .katex-display > .katex {
+    white-space: nowrap;
+  }
+
+  /* Invalid LaTeX is shown as readable source (throwOnError is off in JS)
+     instead of disappearing from the panel. */
+  .katex-error {
     color: var(--amber);
   }
 
@@ -478,6 +501,62 @@
   .close:focus-visible {
     outline: 2px solid var(--amber);
     outline-offset: 2px;
+  }
+
+  /* ---------------------------------------------------------------------
+     Prev / next navigation (footer of the dialog)
+     --------------------------------------------------------------------- */
+  .nav-bar {
+    grid-column: 1 / -1;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 0.6rem 1rem;
+    border-top: 1px solid var(--line);
+    background: var(--panel-raised);
+  }
+
+  .nav-bar[hidden] {
+    display: none;
+  }
+
+  .nav-btn {
+    appearance: none;
+    padding: 0.4rem 0.9rem;
+    background: transparent;
+    color: var(--cream);
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    font: inherit;
+    font-size: 0.76rem;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    cursor: pointer;
+    transition: border-color 0.15s ease-out, color 0.15s ease-out;
+  }
+
+  .nav-btn:hover:not(:disabled) {
+    border-color: var(--amber);
+    color: var(--amber);
+  }
+
+  .nav-btn:focus-visible {
+    outline: 2px solid var(--amber);
+    outline-offset: 2px;
+  }
+
+  .nav-btn:disabled {
+    opacity: 0.35;
+    cursor: default;
+  }
+
+  .nav-pos {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 0.72rem;
+    letter-spacing: 0.08em;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
   }
 
   /* ---------------------------------------------------------------------

@@ -7,7 +7,6 @@ import time
 
 from groq import Groq
 
-from ai.categories import ALLOWED_CATEGORIES
 from bot.config import GROQ_API_KEY
 
 logger = logging.getLogger(__name__)
@@ -21,9 +20,7 @@ Never solve, explain, or select an answer. Return only valid JSON with exactly:
 {
   "question_text": "string",
   "options": ["string"],
-  "user_answer": "string",
-  "category": "string",
-  "subcategory": "string"
+  "user_answer": "string"
 }
 
 Never return correct_answer, answer, explanation, solution, or reasoning."""
@@ -47,15 +44,11 @@ Rules:
   scales, markings, shaded regions, and relationships precisely.
 - Do not infer unstated measurements or geometric relationships.
 
-Classify the question into exactly one of these categories — `Logic`, `Data & Probability`, `Geometry`, `Word Problem`, `Other` — and a short `subcategory` (2–4 words, e.g. `Triangles`, `Conditional Statements`, `Venn Diagrams`, `Systems of Equations`). If genuinely ambiguous, use `Other` and leave `subcategory` as an empty string. Never invent categories outside the list.
-
 Return only:
 {
   "question_text": "<question plus any necessary figure description>",
   "options": ["<first option>", "<second option>"],
-  "user_answer": "<clearly marked student answer, or empty string>",
-  "category": "<one of: Logic, Data & Probability, Geometry, Word Problem, Other>",
-  "subcategory": "<2-4 words, or empty string when category is Other>"
+  "user_answer": "<clearly marked student answer, or empty string>"
 }"""
 
 
@@ -94,18 +87,13 @@ def _validate(data) -> dict | None:
     there is no question to show or solve, and without options this is not a
     multiple-choice question, so those failures return ``None`` (the caller
     retries once and then gives up).
-
-    ``category`` is different: a missing or invalid category only costs us a
-    label, not the question itself. Losing a real question over a bad label
-    would be the wrong trade, so an unknown category is coerced to "Other"
-    and transcription still succeeds.
     """
     if not isinstance(data, dict):
         return None
 
     # Reject unknown keys. The contract is fixed; an extra key usually means
     # the model drifted into solving (e.g. "correct_answer").
-    allowed_keys = {"question_text", "options", "user_answer", "category", "subcategory"}
+    allowed_keys = {"question_text", "options", "user_answer"}
     if not set(data) <= allowed_keys:
         return None
 
@@ -125,25 +113,10 @@ def _validate(data) -> dict | None:
     if not isinstance(user_answer, str):
         user_answer = ""
 
-    # Fixed list instead of free text: five known values mean no duplicate
-    # spellings, reliable GROUP BY counts, and an index-friendly equality
-    # filter in the dashboard. Anything outside the list becomes "Other".
-    raw_category = data.get("category")
-    category = raw_category.strip() if isinstance(raw_category, str) else ""
-    if category not in ALLOWED_CATEGORIES:
-        category = "Other"
-
-    # Subcategory is free text on purpose: it is display-only, so we cannot
-    # enumerate it, but it must still never be None in the response.
-    raw_subcategory = data.get("subcategory")
-    subcategory = raw_subcategory.strip() if isinstance(raw_subcategory, str) else ""
-
     return {
         "question_text": question_text.strip(),
         "options": [option.strip() for option in options],
         "user_answer": user_answer.strip(),
-        "category": category,
-        "subcategory": subcategory,
     }
 
 
@@ -178,8 +151,8 @@ def _call_model(image_b64: str) -> str:
 def transcribe_question(image_path: str) -> dict | None:
     """Return the transcription dict, or None if transcription fails.
 
-    Success shape: ``question_text``, ``options``, ``user_answer``,
-    ``category`` and ``subcategory`` (see ``_validate``).
+    Success shape: ``question_text``, ``options`` and ``user_answer`` (see
+    ``_validate``).
     """
     try:
         with open(image_path, "rb") as image_file:

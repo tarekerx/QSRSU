@@ -13,7 +13,6 @@ read exactly the same rows.
 
 from __future__ import annotations
 
-import html
 import json
 import mimetypes
 import os
@@ -50,85 +49,6 @@ app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
 
 
 # ---------------------------------------------------------------------------
-# Category labels
-# ---------------------------------------------------------------------------
-# The questions table has no category/type column, so the card label is derived
-# from the question text with a few keyword rules. This keeps the API shape the
-# UI expects (id + category) without inventing database columns. When a real
-# column is added, delete these rules and read the column instead.
-_CATEGORY_RULES: tuple[tuple[str, tuple[str, ...]], ...] = (
-    # Order matters: a logic question can mention a square, and a Venn-diagram
-    # question can mention circles, so the more specific labels are checked
-    # before Geometry.
-    (
-        "Logic",
-        (
-            "conditional",
-            "converse",
-            "biconditional",
-            "counterexample",
-            "definition",
-        ),
-    ),
-    (
-        "Data & Probability",
-        (
-            "venn",
-            "probability",
-            "students play",
-            "people were asked",
-        ),
-    ),
-    (
-        "Geometry",
-        (
-            "angle",
-            "triangle",
-            "quadrilateral",
-            "pentagon",
-            "polygon",
-            "prism",
-            "cone",
-            "circle",
-            "tetrahedron",
-            "icosahedron",
-            "midsegment",
-            "bisector",
-            "median",
-            "tangent",
-            "surface area",
-            "vertices",
-            "edges",
-            "faces",
-            "rectangle",
-            "square",
-            "plane",
-        ),
-    ),
-    (
-        "Word Problem",
-        (
-            "bakery",
-            "cupcakes",
-            "dimes",
-            "quarters",
-            "worth $",
-            "invitations",
-        ),
-    ),
-)
-
-
-def categorize(question_text: str | None) -> str:
-    """Return a coarse subject label for a question."""
-    text = (question_text or "").lower()
-    for label, keywords in _CATEGORY_RULES:
-        if any(keyword in text for keyword in keywords):
-            return label
-    return "Other"
-
-
-# ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------
 def _parse_options(raw: str | None) -> list[str]:
@@ -149,13 +69,11 @@ def _parse_options(raw: str | None) -> list[str]:
 
 
 def _render_card(question: dict) -> str:
-    """Server-render one archive card: id + category only, nothing else."""
+    """Server-render one archive card: just the question id."""
     question_id = int(question["id"])
-    label = html.escape(categorize(question.get("question_text")))
     return (
         f'<button class="card" type="button" data-id="{question_id}">'
         f'<span class="card-id">Q{question_id:02d}</span>'
-        f'<span class="card-cat">{label}</span>'
         f"</button>"
     )
 
@@ -166,7 +84,8 @@ def _render_card(question: dict) -> str:
 @app.get("/", response_class=HTMLResponse)
 def index() -> HTMLResponse:
     """Serve the archive page with the card grid already rendered."""
-    rows = sorted(list_questions(), key=lambda row: row["created_at"])
+    # list_questions() already returns newest first.
+    rows = list_questions()
     cards = "\n".join(_render_card(row) for row in rows)
 
     # Plain HTMLResponse keeps the dashboard dependency-free: the template is
@@ -182,11 +101,9 @@ def index() -> HTMLResponse:
 @app.get("/api/questions")
 def questions() -> list[dict]:
     """List endpoint: only the fields the compact cards need."""
-    rows = sorted(list_questions(), key=lambda row: row["id"])
-    return [
-        {"id": row["id"], "category": categorize(row.get("question_text"))}
-        for row in rows
-    ]
+    # Same order as the page (newest first), so the modal's prev/next walk
+    # matches the grid after a refresh too.
+    return [{"id": row["id"]} for row in list_questions()]
 
 
 @app.get("/api/questions/{question_id}")
@@ -204,7 +121,6 @@ def question(question_id: int) -> dict:
         "options": _parse_options(row.get("options")),
         "correct_answer": row.get("correct_answer") or "",
         "explanation": row.get("explanation") or "",
-        "category": categorize(row.get("question_text")),
         # The schema no longer stores a student answer, so the closest honest
         # verdict is "does this question have a graded answer at all?".
         # The modal shows ✅ / ❌ based on this flag.

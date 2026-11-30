@@ -8,6 +8,13 @@
 <!-- Structure only: styles and behaviour live in /static so the browser
      can cache them separately from this HTML response. -->
 <link rel="stylesheet" href="/static/style.css" />
+<!-- Math typesetting: KaTeX renders $$...$$ as display math and $...$ as
+     inline math in transcriptions, options, and explanations. Only delimited
+     spans are parsed, so a raw backslash in plain text stays literal.
+     Deferred, so it never blocks the page from appearing. -->
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" crossorigin="anonymous" />
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js" crossorigin="anonymous"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js" crossorigin="anonymous"></script>
 </head>
 <body>
   <header class="page-head">
@@ -48,6 +55,14 @@
       <!-- RIGHT: starts with only the Reveal Answer button. The answer
            elements do not exist in the DOM until the button is pressed. -->
       <section class="pane pane-right" id="answer-zone" aria-live="polite"></section>
+
+      <!-- Footer: move to the previous/next question without closing the
+           modal. The buttons only change which id the dialog is showing. -->
+      <div class="nav-bar" id="nav-bar" hidden>
+        <button class="nav-btn" id="prev-btn" type="button" aria-label="Previous question">‹ Previous</button>
+        <span class="nav-pos" id="nav-pos" aria-hidden="true"></span>
+        <button class="nav-btn" id="next-btn" type="button" aria-label="Next question">Next ›</button>
+      </div>
     </div>
   </div>
 

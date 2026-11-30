@@ -12,6 +12,10 @@
   var overlay = document.getElementById("overlay");
   var dialog = document.getElementById("dialog");
   var closeBtn = document.getElementById("close");
+  var prevBtn = document.getElementById("prev-btn");
+  var nextBtn = document.getElementById("next-btn");
+  var navBar = document.getElementById("nav-bar");
+  var navPos = document.getElementById("nav-pos");
   var imageEl = document.getElementById("q-image");
   var imageFallback = document.getElementById("image-fallback");
   var qText = document.getElementById("q-text");
@@ -28,12 +32,41 @@
 
   var LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
 
+  // The only math delimiters the archive accepts: `$$...$$` display math and
+  // `$...$` inline math. KaTeX parses text nodes only inside those delimiters,
+  // so a backslash command written outside them stays literal text and is
+  // never executed as math — matching the content contract.
+  var MATH_DELIMITERS = [
+    { left: "$$", right: "$$", display: true },
+    { left: "$", right: "$", display: false }
+  ];
+
+  function renderMath(container) {
+    // The KaTeX scripts are deferred; if they never load (offline), the
+    // stored text simply keeps its $...$ delimiters instead of disappearing.
+    if (typeof window.renderMathInElement !== "function") return;
+
+    try {
+      window.renderMathInElement(container, {
+        delimiters: MATH_DELIMITERS,
+        throwOnError: false,
+        // Tolerate unknown commands instead of failing the whole panel; the
+        // question itself must always stay readable.
+        strict: false
+      });
+    } catch (error) {
+      console.error("Math rendering failed", error);
+    }
+  }
+
   // `lastFocused` lets us put keyboard focus back on the card that opened the
   // modal. `session` invalidates stale async work: it is bumped on every open
   // and close, so a fetch or reveal timer from a previous modal does nothing.
   var lastFocused = null;
   var session = 0;
   var closing = false;
+  // Id currently shown in the dialog; prev/next move along the grid's order.
+  var currentId = null;
 
   // ---------------------------------------------------------------------
   // Riyadh clock + edition date
@@ -116,6 +149,9 @@
       li.appendChild(body);
       qOptions.appendChild(li);
     });
+
+    // Options frequently contain formulas, e.g. "$x = \\frac{3}{4}$".
+    renderMath(qOptions);
   }
 
   function renderRevealButton(data) {
@@ -172,6 +208,9 @@
     wrapper.appendChild(correctValue);
     wrapper.appendChild(explanationHeading);
     wrapper.appendChild(explanation);
+
+    // Answers and explanations are model-written math, so they carry LaTeX.
+    renderMath(wrapper);
     return wrapper;
   }
 
@@ -218,11 +257,51 @@
     }, 200);
   }
 
+  // The grid is server-rendered, so it doubles as the ordered list of ids:
+  // prev/next just walk that array and reuse the same /api/questions/{id}
+  // endpoint. No new route and no extra request beyond the question itself.
+  function questionIds() {
+    var ids = [];
+    var cards = grid.querySelectorAll(".card");
+    for (var i = 0; i < cards.length; i += 1) {
+      ids.push(Number(cards[i].dataset.id));
+    }
+    return ids;
+  }
+
+  function updateNav() {
+    var ids = questionIds();
+    var index = ids.indexOf(currentId);
+
+    navBar.hidden = ids.length < 2;
+    navPos.textContent = index === -1 ? "" : index + 1 + " / " + ids.length;
+    prevBtn.disabled = index <= 0;
+    nextBtn.disabled = index === -1 || index >= ids.length - 1;
+  }
+
+  function navigate(step) {
+    if (closing) return;
+
+    var ids = questionIds();
+    var index = ids.indexOf(currentId);
+    if (index === -1) return;
+
+    var target = ids[index + step];
+    if (target === undefined) return;
+    loadQuestion(target, false);
+  }
+
   function openQuestion(id, card) {
     if (closing) return;
 
     lastFocused = card;
+    loadQuestion(id, true);
+  }
+
+  function loadQuestion(id, opening) {
     var token = ++session;
+    currentId = id;
+    updateNav();
     answerZone.replaceChildren();
 
     // Local SQLite is fast; fetching first means the modal never opens with
@@ -237,14 +316,23 @@
         // A newer card was clicked, or the modal was closed, while loading.
         if (token !== session) return;
 
+        currentId = Number(data.id);
         showImage(data.id);
         qText.textContent = data.question_text || "No question text recorded.";
+        renderMath(qText);
         renderOptions(data.options || []);
         renderRevealButton(data);
-        dialog.setAttribute(
-          "aria-label",
-          formatId(data.id) + " — " + (data.category || "Question")
-        );
+        updateNav();
+        dialog.setAttribute("aria-label", formatId(data.id));
+
+        // Start a navigated-to question from the top, not where the previous
+        // one was scrolled.
+        dialog.querySelector(".pane-left").scrollTop = 0;
+        answerZone.scrollTop = 0;
+
+        // When moving to another question the modal is already open: do not
+        // replay the open animation or steal focus from the nav button.
+        if (!opening) return;
 
         overlay.hidden = false;
         document.body.classList.add("modal-open");
@@ -344,12 +432,7 @@
     id.className = "card-id";
     id.textContent = formatId(item.id);
 
-    var category = document.createElement("span");
-    category.className = "card-cat";
-    category.textContent = item.category;
-
     button.appendChild(id);
-    button.appendChild(category);
     return button;
   }
 
@@ -364,6 +447,8 @@
     grid.replaceChildren(fragment);
     questionCount.textContent = String(items.length);
     empty.hidden = items.length > 0;
+    // A refresh can change the order or the total shown in the nav bar.
+    updateNav();
   }
 
   function refreshGrid() {
@@ -402,6 +487,14 @@
   });
 
   refreshBtn.addEventListener("click", refreshGrid);
+
+  prevBtn.addEventListener("click", function () {
+    navigate(-1);
+  });
+
+  nextBtn.addEventListener("click", function () {
+    navigate(1);
+  });
 
   closeBtn.addEventListener("click", closeModal);
 

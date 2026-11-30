@@ -8,7 +8,6 @@ from pathlib import Path
 from telegram import Update
 from telegram.ext import ContextTypes
 
-from ai.categories import categorize
 from ai.solver import solve_and_grade
 from ai.transcriber import transcribe_question
 from bot.config import IMAGE_DIR
@@ -107,24 +106,10 @@ async def photo_handler(update: Update, context: ContextTypes.DEFAULT_TYPE) -> N
         # 6. Store the transcription. `options` is a list, but the column is
         #    TEXT, so it is serialized to a JSON string here; reading it back
         #    is a plain json.loads().
-        #
-        #    Category priority:
-        #      1. the model's answer (it saw the full image, diagrams included);
-        #      2. the keyword rules in ai/categories.py, which only see text.
-        #    We fall back only when the model abstained: "Other" with no
-        #    subcategory. The fallback has no subcategory of its own.
-        category = data.get("category") or "Other"
-        subcategory = data.get("subcategory") or ""
-        if category == "Other" and not subcategory:
-            category = categorize(data["question_text"])
-            subcategory = ""
-
         update_question(
             question_id,
             question_text=data["question_text"],
             options=json.dumps(data["options"], ensure_ascii=False),
-            category=category,
-            subcategory=subcategory,
         )
 
         # 7. Show the user what was read so they can spot a bad extraction.
