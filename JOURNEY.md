@@ -1,8 +1,35 @@
-# My Journey Solving Prompts
+# My Journey Solving Prompts — QSRSU
 
-I will write here my journey of solving prompts — what I faced, what I learned, and why I built it. I write all of it myself of course; I'm just using a text enhancer. The organic content is from me.
+This is my build journal for **QSRSU** — a Telegram bot that takes a photo of a quiz question, transcribes it with a vision model, solves and grades it with a bigger LLM, stores everything in SQLite, and shows it all on a small dashboard.
 
-# Day Log — November 26, 2026, 6:45 PM
+I write every entry myself; I only use a text enhancer to polish the wording. The facts, mistakes, and lessons are all mine.
+
+**The pipeline:**
+
+1. Send the question (screenshot) via a **Telegram bot**, handled by a **Python** script
+2. A **vision model** transcribes the image (question text, options, marked answer)
+3. A **bigger LLM via API key** solves and grades it — this step needs the intelligence
+4. Everything lands in a **SQLite** database
+5. A **FastAPI** frontend displays the questions
+
+The point of this project isn't just the bot — it's to face problems, document them, learn from them, and improve in my academic life and developer life.
+
+## Day Index
+
+- [Day 1 — The idea](#day-1-the-idea--november-26-2026-645-pm)
+- [Day 1 (late) — Project start: the echo bot](#day-1-late--november-26-2026-1145-pm)
+- [Day 2 — The SQLite layer](#day-2-the-sqlite-layer--november-27-2026)
+- [Day 2 — Photo handler](#day-2-photo-handler--november-27-2026)
+- [Day 2 — The transcriber (local model attempt)](#day-2-the-transcriber--november-27-2026-730-pm)
+- [Day 2 — Plan B: Groq](#day-2-plan-b-groq--november-27-2026-830-pm)
+- [Day 2 — The solver](#day-2-the-solver--november-27-2026-910-pm)
+- [Day 4 — Real testing: 93% → 99%, and the frontend split](#day-4--november-29-2026-155-pm)
+- [Day 4 (late) — Category system v1](#day-4-late--november-29-2026-915-pm)
+- [Day 5 — Dropping the category system, navigation, and LaTeX](#day-5--november-30-2026-1147-pm)
+
+---
+
+# Day 1 — The Idea · November 26, 2026, 6:45 PM
 
 ## What I built today
 
@@ -33,11 +60,11 @@ This was mostly a planning day, but one thing became clear while thinking the ar
 
 ---
 
-_One small note: SQLite is a great choice here — but just so the reasoning is straight in your head, the "no company, so SQLite" logic is about scale and simplicity, not about SQLite being a lesser database. It will handle this project perfectly._
+*One small note: SQLite is a great choice here — but just so the reasoning is straight in your head, the "no company, so SQLite" logic is about scale and simplicity, not about SQLite being a lesser database. It will handle this project perfectly.*
 
 ---
 
-# Day Log — November 26, 2026, 11:45 PM
+# Day 1 (late) — November 26, 2026, 11:45 PM
 
 ## What I built today
 
@@ -59,7 +86,9 @@ I hovered over what he did and stopped at every unknown concept until I understo
 
 So the full picture: `update` = what happened, `context` = what I can do about it. And `async` without `await` is just a promise — nothing actually pauses until you use it.
 
-# Day Log — November 27, 2026
+---
+
+# Day 2 — The SQLite layer · November 27, 2026
 
 ## What I built today
 
@@ -78,35 +107,40 @@ The `update_question(question_id, **fields)` pattern is also a nice flexible des
 
 ---
 
-# Day Log — November 27, 2026
+# Day 2 — Photo handler · November 27, 2026
 
 ## What I built today
 
 Moved to the next phase: making the Telegram bot accept an image, initialize a DB row for it, get the id, then download the image to a local path (not inside the repo directory — locally), and send back a message saying "received, description not here yet". The prompt I passed:
 
-```
+````
 Continue the QSRSU project. Add a photo handler to the Telegram bot — still using python-telegram-bot.
 
 In bot/handlers.py (or a new bot/photo_handler.py, your call):
+
 - Register a handler for photos (MessageHandler with Filters.PHOTO or the v20 equivalent)
 - When a user sends a photo:
-  1. Get the largest photo size's file_id
-  2. Create the DB row FIRST: question_id = create_question(telegram_user_id=update.effective_user.id, image_path="") — insert a placeholder empty string for image_path for now
-  3. Download the photo via bot.get_file(file_id) and .download_to_drive(), save it to images/<question_id>.jpg (create the images/ directory if it doesn't exist)
-  4. Update the row: update_question(question_id, image_path="images/<question_id>.jpg")
-  5. Reply to the user: "Photo received (question #<question_id>). Transcription is not wired up yet."
+
+1. Get the largest photo size's file_id
+2. Create the DB row FIRST: question_id = create_question(telegram_user_id=update.effective_user.id, image_path="") — insert a placeholder empty string for image_path for now
+3. Download the photo via bot.get_file(file_id) and .download_to_drive(), save it to images/<question_id>.jpg (create the images/ directory if it doesn't exist)
+4. Update the row: update_question(question_id, image_path="images/<question_id>.jpg")
+5. Reply to the user: "Photo received (question #<question_id>). Transcription is not wired up yet."
+
 - If downloading or saving fails, delete the DB row you created (keep the DB consistent) and reply with an error message
 
 Config:
+
 - Add IMAGE_DIR = "images" to bot/config.py, loaded from .env if present (IMAGE_DIR), default "images"
 - Make sure images/ is added to .gitignore
 
 Important details:
-- Use absolute paths via pathlib.Path(__file__) so the images dir is always relative to the project root, not the cwd
+
+- Use absolute paths via pathlib.Path(**file**) so the images dir is always relative to the project root, not the cwd
 - All DB access must go through the existing functions in db/database.py — do not write new SQL here
 
 Keep the code minimal and well-commented — I'm learning and need to understand every part. Add short comments explaining why the DB row is created before the file is saved.
-```
+````
 
 ## What I learned
 
@@ -124,38 +158,41 @@ Nothing broke this time. The only "mistake" risk would have been trusting the mo
 
 ---
 
-# Day Log — November 27, 2026, 7:30 PM
+# Day 2 — The transcriber · November 27, 2026, 7:30 PM
 
 ## What I built today
 
 Now to implement the transcription model — by far the hardest thing I will face in this project. I sent the prompt after some changes because I wanted to use my Ubuntu server for the small transcription model and use OpenVINO to optimize it. The prompt I passed:
 
-````
+````text
 Continue the QSRSU project. Add an image transcription module using a local vision model — Qwen/Qwen3.5-4B served via OpenVINO GenAI (VLMPipeline, device "CPU"), running on my Ubuntu server. Do NOT use Ollama for this.
 
 Create ai/transcriber.py:
+
 - Function transcribe_question(image_path: str) -> dict | None
 - Uses openvino_genai.VLMPipeline, loaded ONCE at module level (or a small loader function with caching — do NOT reload the model on every photo, it takes minutes on CPU)
 - Model path and device from bot/config.py: VLM_MODEL_PATH from .env, VLM_DEVICE default "CPU"
 - Call the pipeline with the image and a prompt that asks for STRICT JSON only, no markdown fences, no explanation, with exactly these keys:
-  {
-    "question_text": "<the question text as written>",
-    "options": {"A": "...", "B": "..."},
-    "user_answer": "<the user's marked answer as a letter, or null if none>"
-  }
+{
+"question_text": "<the question text as written>",
+"options": {"A": "...", "B": "..."},
+"user_answer": "<the user's marked answer as a letter, or null if none>"
+}
 - Parse the response:
-  - Strip any leading/trailing whitespace and possible ```json fences
-  - json.loads() the result
-  - Validate: question_text must be a non-empty string, options must be a dict of letter->string, user_answer must be a string or None
-  - If parsing or validation fails, return None (do NOT raise)
+- Strip any leading/trailing whitespace and possible ```json fences
+- json.loads() the result
+- Validate: question_text must be a non-empty string, options must be a dict of letter->string, user_answer must be a string or None
+- If parsing or validation fails, return None (do NOT raise)
 - check_vlm() -> bool that verifies the model directory exists and the pipeline can be constructed; call it once at bot startup in bot/main.py and log a warning if it fails
 
 Wire it into the bot photo flow (bot/photo_handler.py):
+
 - After the image is saved, call transcribe_question(image_path)
 - On success: update_question(question_id, question_text=..., options=json.dumps(options), user_answer=...) — store options as a JSON string, remember the column is TEXT
 - On failure (None): leave the row as-is and reply to the user: "Couldn't read the question from this photo. Try a clearer image."
 
 Important notes:
+
 - Load the VLMPipeline lazily or at startup, but never per-request — model loading on CPU is slow
 - All DB access must go through the existing functions in db/database.py
 
@@ -166,7 +203,7 @@ Keep the code minimal and well-commented — I'm learning and need to understand
 
 **Lazy imports.** I learned something called lazy import — you import a module when you need it inside the function, not at the top. In my case it was `openvino_genai`. The lazy import mattered for two reasons: the bot can import `ai.transcriber` even before `openvino-genai` is installed (which is exactly my current state — I'm installing the libraries right now), and the heavy OpenVINO library is only loaded into memory when transcription is first actually used, not at bot startup. _Correction to what I first thought: it's not really about "importing every time being a waste" — Python caches modules after the first import, so re-importing costs almost nothing. What must not repeat is not the import but the `VLMPipeline(...)` construction — that builds the model's inference graph and takes minutes on CPU, which is why the code keeps the pipeline in a `_pipeline` singleton loaded once and reused for every photo._
 
-**Layered error checking.** I learned that checking for errors or null/None depends on the layer — so checking in every layer is crucial, but each layer is checking a _different_ thing. In `transcribe_question` there are two checks: "is this even valid JSON at all?" and "it's valid JSON, but does it have the right shape (`question_text`, `options` as a dict, etc.)?". Then the caller checks a third time: "did the whole transcription succeed or not?" The caller doesn't care _why_ it failed — blurry photo, bad JSON, wrong shape, missing model — the answer is the same: "ask for a clearer image." Detail at the inner layers, yes/no at the outer one.
+**Layered error checking.** I learned that checking for errors or null/None depends on the layer — so checking in every layer is crucial, but each layer is checking a *different* thing. In `transcribe_question` there are two checks: "is this even valid JSON at all?" and "it's valid JSON, but does it have the right shape (`question_text`, `options` as a dict, etc.)?". Then the caller checks a third time: "did the whole transcription succeed or not?" The caller doesn't care *why* it failed — blurry photo, bad JSON, wrong shape, missing model — the answer is the same: "ask for a clearer image." Detail at the inner layers, yes/no at the outer one.
 
 ## What went wrong
 
@@ -174,7 +211,7 @@ Nothing broke yet — but the model isn't even fully installed on the server at 
 
 ---
 
-# Day Log — November 27, 2026, 8:30 PM
+# Day 2 — Plan B: Groq · November 27, 2026, 8:30 PM
 
 ## What I built today
 
@@ -187,52 +224,20 @@ So I went to plan B: using a free API key like Groq, and using a high-limit mode
 - Tried to run the transcription with a local vision model (`Qwen/Qwen3.5-4B` served via `openvino_genai.VLMPipeline`, device `"CPU"`). Getting a model like that installed and usable locally was the blocker — not my code.
 - I also ended up with **unwanted libraries installed** from the first attempt at the local model, which I uninstalled afterwards.
 
-The prompt I gave the AI for the local-model attempt was:
-
-````text
-Continue the QSRSU project. Add an image transcription module using a local vision model — Qwen/Qwen3.5-4B served via OpenVINO GenAI (VLMPipeline, device "CPU"), running on my Ubuntu server. Do NOT use Ollama for this.
-
-Create ai/transcriber.py:
-- Function transcribe_question(image_path: str) -> dict | None
-- Uses openvino_genai.VLMPipeline, loaded ONCE at module level (or a small loader function with caching — do NOT reload the model on every photo, it takes minutes on CPU)
-- Model path and device from bot/config.py: VLM_MODEL_PATH from .env, VLM_DEVICE default "CPU"
-- Call the pipeline with the image and a prompt that asks for STRICT JSON only, no markdown fences, no explanation, with exactly these keys:
-  {
-    "question_text": "<the question text as written>",
-    "options": {"A": "...", "B": "..."},
-    "user_answer": "<the user's marked answer as a letter, or null if none>"
-  }
-- Parse the response:
-  - Strip any leading/trailing whitespace and possible ```json fences
-  - json.loads() the result
-  - Validate: question_text must be a non-empty string, options must be a dict of letter->string, user_answer must be a string or None
-  - If parsing or validation fails, return None (do NOT raise)
-- check_vlm() -> bool that verifies the model directory exists and the pipeline can be constructed; call it once at bot startup in bot/main.py and log a warning if it fails
-
-Wire it into the bot photo flow (bot/photo_handler.py):
-- After the image is saved, call transcribe_question(image_path)
-- On success: update_question(question_id, question_text=..., options=json.dumps(options), user_answer=...) — store options as a JSON string, remember the column is TEXT
-- On failure (None): leave the row as-is and reply to the user: "Couldn't read the question from this photo. Try a clearer image."
-
-Important notes:
-- Load the VLMPipeline lazily or at startup, but never per-request — model loading on CPU is slow
-- All DB access must go through the existing functions in db/database.py
-
-Keep the code minimal and well-commented — I'm learning and need to understand every part. Add short comments explaining why the JSON is validated instead of trusted directly, why the pipeline is loaded only once, and why options is json.dumps()'ed before storing.
-````
-
 ## What I learned
 
 > OpenVINO uses **paths** better, especially when it's local. But for the new case of a cloud LLM, I would use an **API key** for sending requests.
 
 The mental model that finally clicked:
 
-- **Local model** = a folder of weight files on your own disk. There is no server, no account, no one to authenticate against — so the program needs a _path_ to the model files, and the inference library loads them directly.
+- **Local model** = a folder of weight files on your own disk. There is no server, no account, no one to authenticate against — so the program needs a *path* to the model files, and the inference library loads them directly.
 - **Cloud LLM** = someone else's datacenter doing the work. The API key is how they know it's you and meter your usage. You send the request over HTTP; you never see the weights.
 
 The failed local attempt wasn't wasted time — it taught me exactly when each pattern applies. And when the architecture changed (self-hosted inference → managed inference), the key became the natural way in.
 
-# Day Log — November 27, 2026, 9:10 PM
+---
+
+# Day 2 — The solver · November 27, 2026, 9:10 PM
 
 ## What I built today
 
@@ -274,12 +279,13 @@ Keep the code minimal and commented — the user is learning and needs to unders
 
 ## What I learned
 
-> Review the code the AI gives you — don't just run it. The first version worked, but the DB write living inside the solver blurred the line between _solving_ and _saving_. Splitting them means each failure mode is explicit, and the solver becomes a pure function I can unit test without touching the database.
+> Review the code the AI gives you — don't just run it. The first version worked, but the DB write living inside the solver blurred the line between *solving* and *saving*. Splitting them means each failure mode is explicit, and the solver becomes a pure function I can unit test without touching the database.
 
-This is the second time this week the fix wasn't "make the code work" but "make the code _honest_" — clear about what it does, where it writes, and what fails when.
+This is the second time this week the fix wasn't "make the code work" but "make the code *honest*" — clear about what it does, where it writes, and what fails when.
 
+---
 
-# Day Log — November 29, 2026, 1:55 PM
+# Day 4 · November 29, 2026, 1:55 PM
 
 ## What I built today
 
@@ -297,11 +303,9 @@ I also moved on to the frontend. For me, as someone approaching this from a data
 - The transcriber wasn't as good as I assumed — 93% felt fine until I actually tested the hard cases. Trusting one number without testing the hard cases first is how you ship a weak pipeline.
 - The frontend started as one big HTML file. It worked, but it would have made every future feature harder. I'm glad I caught it now instead of after ten features were stacked on top of it.
 
-
 ---
 
-
-# Day Log — November 29, 2026, 9:15 PM
+# Day 4 (late) · November 29, 2026, 9:15 PM
 
 ## What I built today
 
@@ -319,15 +323,11 @@ The priority order is **LLM first, keywords second** — because the LLM sees th
 
 > A missing category must never lose a question — but a missing question_text still fails, because a question without text is no question at all.
 
-
 ---
 
+# Day 5 · November 30, 2026, 11:47 PM
 
-# Day Log — November 30, 2026, 11:47 PM
-
-## Day: Dropping the category system, question navigation, and fixing how math renders
-
-### What I built today
+## What I built today
 
 Now to the polishing phase, where I exclude what is not logical and add what is useful. I solved some appearance issues I found:
 
@@ -336,7 +336,7 @@ Now to the polishing phase, where I exclude what is not logical and add what is 
 - **Added prev/next buttons** for accessing the next and previous questions easily, without going out and re-entering.
 - **Fixed how math symbols appear** in explanations — more on that below.
 
-### Clearing up a misconception
+## Clearing up a misconception
 
 I used to think the weird characters I saw in the explanations (`\pi`, `\times`, `$...$`) were a bug — special characters appearing for no reason.
 
@@ -350,11 +350,11 @@ And the prompt I gave it (after reading `HANDOFF.md`):
 
 > Edit the three frontend files — JavaScript, style, and HTML.
 
-### What I learned
+## What I learned
 
 If text looks garbled, don't assume it's corrupted — first check whether it's a markup language your UI just doesn't know how to render. The raw text was fine; the display layer was the problem.
 
-### Action items
+## Action items
 
 - [ ] Add a flexible sorter (choose sort by what)
-- [ ] Verify the math renders correctly after the LaTeX fix
+- [x] Verify the math renders correctly after the LaTeX fix
