@@ -173,22 +173,6 @@
     var wrapper = document.createElement("div");
     wrapper.className = "answer";
 
-    var verdict = document.createElement("div");
-    verdict.className = "verdict";
-
-    var emoji = document.createElement("span");
-    emoji.textContent = data.is_correct ? "✅" : "❌";
-    emoji.setAttribute("aria-hidden", "true");
-
-    var label = document.createElement("span");
-    label.className = "verdict-label";
-    label.textContent = data.is_correct
-      ? "Answer available"
-      : "No answer recorded";
-
-    verdict.appendChild(emoji);
-    verdict.appendChild(label);
-
     var correctHeading = document.createElement("h3");
     correctHeading.textContent = "Correct answer";
 
@@ -203,7 +187,6 @@
     explanation.className = "explanation";
     explanation.textContent = data.explanation || "—";
 
-    wrapper.appendChild(verdict);
     wrapper.appendChild(correctHeading);
     wrapper.appendChild(correctValue);
     wrapper.appendChild(explanationHeading);

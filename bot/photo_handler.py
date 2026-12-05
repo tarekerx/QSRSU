@@ -8,7 +8,7 @@ from pathlib import Path
 from telegram import Update
 from telegram.ext import ContextTypes
 
-from ai.solver import solve_and_grade
+from ai.solver import solve_question
 from ai.transcriber import transcribe_question
 from bot.config import IMAGE_DIR
 from db.database import create_question, delete_question, update_question
@@ -127,7 +127,7 @@ async def photo_handler(update: Update, context: ContextTypes.DEFAULT_TYPE) -> N
         #    problem can never trigger the row rollback below.
         solve_error = None
         try:
-            solution = await asyncio.to_thread(solve_and_grade, question_id)
+            solution = await asyncio.to_thread(solve_question, question_id)
         except Exception as e:
             logger.exception("Solving question #%s failed", question_id)
             solve_error = e
@@ -168,9 +168,8 @@ async def photo_handler(update: Update, context: ContextTypes.DEFAULT_TYPE) -> N
         except Exception:
             logger.exception("Failed to write answer for question %s", question_id)
 
-        # No grading: we don't read a student answer from the photo, so we
-        # just show the correct answer and why. Sent via _reply_long so a
-        # long explanation is split instead of rejected by Telegram.
+        # Show the correct answer and why. Sent via _reply_long so a long
+        # explanation is split instead of rejected by Telegram.
         await _reply_long(
             update.message,
             f"The correct answer is: {solution['correct_answer']}\n"

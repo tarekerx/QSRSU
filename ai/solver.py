@@ -144,14 +144,11 @@ def _ask_gemini(prompt: str) -> str:
         raise
 
 
-def solve_and_grade(question_id: int) -> dict | None:
+def solve_question(question_id: int) -> dict | None:
     """Solve the stored question with Gemini.
 
     **Side-effect free** - this function reads the DB row and calls Gemini.
     It does *not* write anything back, so callers must persist the result.
-
-    There is no grading here any more: the bot no longer reads a student
-    answer from the photo, so there is nothing to compare against.
 
     Returns {"correct_answer": str, "explanation": str}
     or ``None`` if the question could not be solved.

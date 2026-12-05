@@ -19,8 +19,7 @@ _SYSTEM_PROMPT = """You are only an exam-question transcriber.
 Never solve, explain, or select an answer. Return only valid JSON with exactly:
 {
   "question_text": "string",
-  "options": ["string"],
-  "user_answer": "string"
+  "options": ["string"]
 }
 
 Never return correct_answer, answer, explanation, solution, or reasoning."""
@@ -32,9 +31,7 @@ Rules:
 - Preserve numbers, signs, units, variables, and words such as NOT or EXCEPT.
 - Put the visible choices in "options", in order, without labels such as "A)".
 - Do not repeat options inside "question_text".
-- Capture a student's answer in "user_answer" only when it is clearly marked
-  (circled choice, tick, or handwritten answer); otherwise use an empty string.
-  Ignore scratch work and other handwriting.
+- Ignore scratch work and other handwriting.
 - Write "[illegible]" for unreadable content instead of guessing.
 - Use LaTeX inside "$...$" for math when needed. Escape JSON backslashes,
   for example "$\\frac{3}{4}$" and "$\\sqrt{x+1}$".
@@ -47,8 +44,7 @@ Rules:
 Return only:
 {
   "question_text": "<question plus any necessary figure description>",
-  "options": ["<first option>", "<second option>"],
-  "user_answer": "<clearly marked student answer, or empty string>"
+  "options": ["<first option>", "<second option>"]
 }"""
 
 
@@ -93,7 +89,7 @@ def _validate(data) -> dict | None:
 
     # Reject unknown keys. The contract is fixed; an extra key usually means
     # the model drifted into solving (e.g. "correct_answer").
-    allowed_keys = {"question_text", "options", "user_answer"}
+    allowed_keys = {"question_text", "options"}
     if not set(data) <= allowed_keys:
         return None
 
@@ -107,16 +103,9 @@ def _validate(data) -> dict | None:
     if not all(isinstance(option, str) for option in options):
         return None
 
-    # Optional: a student answer may not be marked on the photo. A wrong type
-    # is treated as "no answer" rather than a failed transcription.
-    user_answer = data.get("user_answer")
-    if not isinstance(user_answer, str):
-        user_answer = ""
-
     return {
         "question_text": question_text.strip(),
         "options": [option.strip() for option in options],
-        "user_answer": user_answer.strip(),
     }
 
 
@@ -151,8 +140,7 @@ def _call_model(image_b64: str) -> str:
 def transcribe_question(image_path: str) -> dict | None:
     """Return the transcription dict, or None if transcription fails.
 
-    Success shape: ``question_text``, ``options`` and ``user_answer`` (see
-    ``_validate``).
+    Success shape: ``question_text`` and ``options`` (see ``_validate``).
     """
     try:
         with open(image_path, "rb") as image_file:

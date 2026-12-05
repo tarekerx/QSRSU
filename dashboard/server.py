@@ -122,18 +122,12 @@ def question(question_id: int) -> dict:
     if row is None:
         raise HTTPException(status_code=404, detail="Question not found")
 
-    has_answer = bool(row.get("correct_answer"))
-
     return {
         "id": row["id"],
         "question_text": row.get("question_text") or "",
         "options": _parse_options(row.get("options")),
         "correct_answer": row.get("correct_answer") or "",
         "explanation": row.get("explanation") or "",
-        # The schema no longer stores a student answer, so the closest honest
-        # verdict is "does this question have a graded answer at all?".
-        # The modal shows ✅ / ❌ based on this flag.
-        "is_correct": has_answer,
         "image_url": f"/api/images/{row['id']}",
         "created_at": row.get("created_at"),
     }

@@ -10,6 +10,7 @@ Run: venv/Scripts/python.exe test_question_text_length.py
 
 import asyncio
 import os
+import sqlite3
 import tempfile
 import types
 import unittest
@@ -84,7 +85,7 @@ class QuestionTextLengthTest(unittest.TestCase):
             "question_text": LONG_QUESTION,
             "options": OPTIONS,
         }
-        ph.solve_and_grade = lambda qid: SOLUTION
+        ph.solve_question = lambda qid: SOLUTION
 
     def tearDown(self):
         ph.IMAGE_DIR_PATH = self._orig_image_dir
@@ -95,6 +96,35 @@ class QuestionTextLengthTest(unittest.TestCase):
         result = _validate({"question_text": LONG_QUESTION, "options": OPTIONS})
         self.assertIsNotNone(result)
         self.assertEqual(result["question_text"], LONG_QUESTION)
+        self.assertNotIn("user_answer", result)
+
+    def test_validate_rejects_grading_fields(self):
+        result = _validate({
+            "question_text": "Question",
+            "options": ["A"],
+            "user_answer": "A",
+        })
+        self.assertIsNone(result)
+
+    def test_init_db_drops_legacy_grading_columns(self):
+        database_path = Path(_TMP.name) / "test.db"
+        conn = sqlite3.connect(database_path)
+        try:
+            conn.execute("ALTER TABLE questions ADD COLUMN user_answer TEXT")
+            conn.execute("ALTER TABLE questions ADD COLUMN is_correct INTEGER")
+            conn.commit()
+        finally:
+            conn.close()
+
+        init_db()
+
+        conn = sqlite3.connect(database_path)
+        try:
+            columns = {row[1] for row in conn.execute("PRAGMA table_info(questions)")}
+        finally:
+            conn.close()
+        self.assertNotIn("user_answer", columns)
+        self.assertNotIn("is_correct", columns)
 
     def test_split_message_respects_limit_and_drops_nothing(self):
         chunks = ph._split_message("Question: " + LONG_QUESTION)

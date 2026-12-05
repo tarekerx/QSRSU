@@ -433,21 +433,6 @@
     transform: translateY(0);
   }
 
-  .verdict {
-    display: flex;
-    align-items: center;
-    gap: 0.6rem;
-    margin-bottom: 1.1rem;
-    font-size: 1.6rem;
-  }
-
-  .verdict-label {
-    font-size: 0.78rem;
-    letter-spacing: 0.12em;
-    text-transform: uppercase;
-    color: var(--muted);
-  }
-
   .answer h3 {
     margin: 0 0 0.4rem;
     font-size: 0.7rem;

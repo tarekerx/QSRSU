@@ -69,6 +69,11 @@ def init_db() -> None:
         _drop_column(conn, "subcategory")
         _drop_column(conn, "category")
 
+        # Grading was removed from the product. Drop these columns from older
+        # databases so SELECT * cannot bring them back.
+        _drop_column(conn, "is_correct")
+        _drop_column(conn, "user_answer")
+
         conn.commit()
     finally:
         conn.close()
