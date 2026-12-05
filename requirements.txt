@@ -1,13 +1,17 @@
-python-telegram-bot>=21.0
-python-dotenv>=1.0
-pillow>=10.0
-numpy>=1.26
-openvino-genai>=2025.0
+# Runtime dependencies for the whole project (bot + dashboard).
+python-telegram-bot==22.8
+python-dotenv==1.2.4
+fastapi==0.165.0
+uvicorn[standard]==0.55.0
+groq==1.7.0
+google-genai==3.6.1
 
-# Dashboard (dashboard/server.py): serves the archive page, its JSON API and
-# the images, and mounts /static for the CSS/JS assets.
-# Jinja2 is deliberately NOT required: the page is an HTMLResponse with two
-# string replacements, so adding a template engine would be an unused
-# dependency. This file is the source of truth for both the bot and the web.
-fastapi>=0.110
-uvicorn[standard]>=0.29
+# Transitive packages that a fresh install otherwise pulls at newer versions.
+# Pinned to the exact versions this project was tested against.
+httpx2==2.16.2
+httpcore2==2.16.2
+opentelemetry-api==1.45.2
+
+# 1. Bot imports: telegram, dotenv, groq, google.genai; dashboard: fastapi, uvicorn.
+# 2. openvino/pillow/numpy were removed — the local-model plan was dropped and nothing imports them.
+# 3. Install with: .venv/bin/pip install -r requirements.txt

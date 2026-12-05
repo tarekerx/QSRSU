@@ -14,19 +14,24 @@ I write every entry myself; I only use a text enhancer to polish the wording. Th
 
 The point of this project isn't just the bot — it's to face problems, document them, learn from them, and improve in my academic life and developer life.
 
+---
+
 ## Day Index
 
-- [Day 1 — The idea](#day-1-the-idea--november-26-2026-645-pm)
-- [Day 1 (late) — Project start: the echo bot](#day-1-late--november-26-2026-1145-pm)
-- [Day 2 — The SQLite layer](#day-2-the-sqlite-layer--november-27-2026)
-- [Day 2 — Photo handler](#day-2-photo-handler--november-27-2026)
-- [Day 2 — The transcriber (local model attempt)](#day-2-the-transcriber--november-27-2026-730-pm)
-- [Day 2 — Plan B: Groq](#day-2-plan-b-groq--november-27-2026-830-pm)
-- [Day 2 — The solver](#day-2-the-solver--november-27-2026-910-pm)
-- [Day 4 — Real testing: 93% → 99%, and the frontend split](#day-4--november-29-2026-155-pm)
-- [Day 4 (late) — Category system v1](#day-4-late--november-29-2026-915-pm)
-- [Day 5 — Dropping the category system, navigation, and LaTeX](#day-5--november-30-2026-1147-pm)
+- [Day 1 — The idea](#day-1--the-idea--november-26-2026-645-pm)
+- [Day 1 (late) — Project start: the echo bot](#day-1-late--project-start-the-echo-bot--november-26-2026-1145-pm)
+- [Day 2 — The SQLite layer](#day-2--the-sqlite-layer--november-27-2026)
+- [Day 2 — Photo handler](#day-2--photo-handler--november-27-2026)
+- [Day 2 — The transcriber (local model attempt)](#day-2--the-transcriber-local-model-attempt--november-27-2026-730-pm)
+- [Day 2 — Plan B: Groq](#day-2--plan-b-groq--november-27-2026-830-pm)
+- [Day 2 — The solver](#day-2--the-solver--november-27-2026-910-pm)
+- [Day 4 — Real testing: 93% → 99%, and the frontend split](#day-4--real-testing-93--99-and-the-frontend-split--november-29-2026-155-pm)
+- [Day 4 (late) — Category system v1](#day-4-late--category-system-v1--november-29-2026-915-pm)
+- [Day 5 — Dropping the category system, navigation, and LaTeX](#day-5--dropping-the-category-system-navigation-and-latex--november-30-2026-1147-pm)
+- [Day 6 — Review pass & hosting foundations](#day-6--review-pass--hosting-foundations--december-4-2026-440-pm)
+- [Day 7 — Hosting: Tailscale Funnel & silly bugs](#day-7--hosting-tailscale-funnel--silly-bugs--december-5-2026-500-pm)
 
+---
 ---
 
 # Day 1 — The Idea · November 26, 2026, 6:45 PM
@@ -57,14 +62,10 @@ And of course it is not as simple as I'm saying. A lot of problems will be faced
 This was mostly a planning day, but one thing became clear while thinking the architecture through: **match the tool to the job, not to the hype**. The describing step doesn't need a smart model — a local LLM on my own hardware is enough and costs nothing. The solving step is where the real reasoning is needed, and that's the only place worth spending an API key. Splitting the pipeline this way keeps the expensive part small.
 
 > Don't give every step the biggest model. Give each step the smallest model that can actually do it.
-
+---
 ---
 
-*One small note: SQLite is a great choice here — but just so the reasoning is straight in your head, the "no company, so SQLite" logic is about scale and simplicity, not about SQLite being a lesser database. It will handle this project perfectly.*
-
----
-
-# Day 1 (late) — November 26, 2026, 11:45 PM
+# Day 1 (late) — Project start: the echo bot · November 26, 2026, 11:45 PM
 
 ## What I built today
 
@@ -87,6 +88,7 @@ I hovered over what he did and stopped at every unknown concept until I understo
 So the full picture: `update` = what happened, `context` = what I can do about it. And `async` without `await` is just a promise — nothing actually pauses until you use it.
 
 ---
+---
 
 # Day 2 — The SQLite layer · November 27, 2026
 
@@ -106,6 +108,7 @@ Honestly — nothing special here. It was not new for me. The point of this step
 The `update_question(question_id, **fields)` pattern is also a nice flexible design — it lets me update any column by id without writing five separate update functions.
 
 ---
+---
 
 # Day 2 — Photo handler · November 27, 2026
 
@@ -113,7 +116,7 @@ The `update_question(question_id, **fields)` pattern is also a nice flexible des
 
 Moved to the next phase: making the Telegram bot accept an image, initialize a DB row for it, get the id, then download the image to a local path (not inside the repo directory — locally), and send back a message saying "received, description not here yet". The prompt I passed:
 
-````
+````text
 Continue the QSRSU project. Add a photo handler to the Telegram bot — still using python-telegram-bot.
 
 In bot/handlers.py (or a new bot/photo_handler.py, your call):
@@ -136,7 +139,7 @@ Config:
 
 Important details:
 
-- Use absolute paths via pathlib.Path(**file**) so the images dir is always relative to the project root, not the cwd
+- Use absolute paths via pathlib.Path(__file__) so the images dir is always relative to the project root, not the cwd
 - All DB access must go through the existing functions in db/database.py — do not write new SQL here
 
 Keep the code minimal and well-commented — I'm learning and need to understand every part. Add short comments explaining why the DB row is created before the file is saved.
@@ -157,8 +160,9 @@ I read the whole code and understood it — which is a crucial thing for learnin
 Nothing broke this time. The only "mistake" risk would have been trusting the model's output without reading it — so I made sure to read everything first.
 
 ---
+---
 
-# Day 2 — The transcriber · November 27, 2026, 7:30 PM
+# Day 2 — The transcriber (local model attempt) · November 27, 2026, 7:30 PM
 
 ## What I built today
 
@@ -201,7 +205,7 @@ Keep the code minimal and well-commented — I'm learning and need to understand
 
 ## What I learned
 
-**Lazy imports.** I learned something called lazy import — you import a module when you need it inside the function, not at the top. In my case it was `openvino_genai`. The lazy import mattered for two reasons: the bot can import `ai.transcriber` even before `openvino-genai` is installed (which is exactly my current state — I'm installing the libraries right now), and the heavy OpenVINO library is only loaded into memory when transcription is first actually used, not at bot startup. _Correction to what I first thought: it's not really about "importing every time being a waste" — Python caches modules after the first import, so re-importing costs almost nothing. What must not repeat is not the import but the `VLMPipeline(...)` construction — that builds the model's inference graph and takes minutes on CPU, which is why the code keeps the pipeline in a `_pipeline` singleton loaded once and reused for every photo._
+**Lazy imports.** I learned something called lazy import — you import a module when you need it inside the function, not at the top. In my case it was `openvino_genai`. The lazy import mattered for two reasons: the bot can import `ai.transcriber` even before `openvino-genai` is installed (which is exactly my current state — I'm installing the libraries right now), and the heavy OpenVINO library is only loaded into memory when transcription is first actually used, not at bot startup. *Correction to what I first thought: it's not really about "importing every time being a waste" — Python caches modules after the first import, so re-importing costs almost nothing. What must not repeat is not the import but the `VLMPipeline(...)` construction — that builds the model's inference graph and takes minutes on CPU, which is why the code keeps the pipeline in a `_pipeline` singleton loaded once and reused for every photo.*
 
 **Layered error checking.** I learned that checking for errors or null/None depends on the layer — so checking in every layer is crucial, but each layer is checking a *different* thing. In `transcribe_question` there are two checks: "is this even valid JSON at all?" and "it's valid JSON, but does it have the right shape (`question_text`, `options` as a dict, etc.)?". Then the caller checks a third time: "did the whole transcription succeed or not?" The caller doesn't care *why* it failed — blurry photo, bad JSON, wrong shape, missing model — the answer is the same: "ask for a clearer image." Detail at the inner layers, yes/no at the outer one.
 
@@ -209,6 +213,7 @@ Keep the code minimal and well-commented — I'm learning and need to understand
 
 Nothing broke yet — but the model isn't even fully installed on the server at this point, so nothing has really been tested. The first real photo through the VLM is still ahead, and I expect the hardest bugs to show up there.
 
+---
 ---
 
 # Day 2 — Plan B: Groq · November 27, 2026, 8:30 PM
@@ -235,6 +240,7 @@ The mental model that finally clicked:
 
 The failed local attempt wasn't wasted time — it taught me exactly when each pattern applies. And when the architecture changed (self-hosted inference → managed inference), the key became the natural way in.
 
+---
 ---
 
 # Day 2 — The solver · November 27, 2026, 9:10 PM
@@ -284,8 +290,9 @@ Keep the code minimal and commented — the user is learning and needs to unders
 This is the second time this week the fix wasn't "make the code work" but "make the code *honest*" — clear about what it does, where it writes, and what fails when.
 
 ---
+---
 
-# Day 4 · November 29, 2026, 1:55 PM
+# Day 4 — Real testing: 93% → 99%, and the frontend split · November 29, 2026, 1:55 PM
 
 ## What I built today
 
@@ -304,8 +311,9 @@ I also moved on to the frontend. For me, as someone approaching this from a data
 - The frontend started as one big HTML file. It worked, but it would have made every future feature harder. I'm glad I caught it now instead of after ten features were stacked on top of it.
 
 ---
+---
 
-# Day 4 (late) · November 29, 2026, 9:15 PM
+# Day 4 (late) — Category system v1 · November 29, 2026, 9:15 PM
 
 ## What I built today
 
@@ -324,8 +332,9 @@ The priority order is **LLM first, keywords second** — because the LLM sees th
 > A missing category must never lose a question — but a missing question_text still fails, because a question without text is no question at all.
 
 ---
+---
 
-# Day 5 · November 30, 2026, 11:47 PM
+# Day 5 — Dropping the category system, navigation, and LaTeX · November 30, 2026, 11:47 PM
 
 ## What I built today
 
@@ -354,7 +363,66 @@ And the prompt I gave it (after reading `HANDOFF.md`):
 
 If text looks garbled, don't assume it's corrupted — first check whether it's a markup language your UI just doesn't know how to render. The raw text was fine; the display layer was the problem.
 
-## Action items
+---
+---
 
-- [ ] Add a flexible sorter (choose sort by what)
-- [x] Verify the math renders correctly after the LaTeX fix
+# Day 6 — Review pass & hosting foundations · December 4, 2026, 4:40 PM
+
+## What I built today
+
+Ran a full review pass on my project with my AI assistant scanning through the files for missing requirements and unreliable spots. It flagged several missing requirements in the requirements file, plus no evaluation form — which honestly didn't seem that important to me right now, so I skipped it and focused on the ones that mattered. Solved what was there and moved on.
+
+Then I went back to hosting on my Ubuntu laptop server, where I finally got my head around the public API key vs private key setup, DNS, and Caddy — and how I can have a specific domain name for free in my local environment using DuckDNS. Also worked through port forwarding and tunnels.
+
+## What I learned
+
+- The difference between **public and private API keys** — and why you never expose the private one.
+- **DNS and Caddy** work together to route a domain to your server, and you can get a free domain for a local setup with **DuckDNS**.
+- **Port forwarding and tunnels** — how traffic actually reaches your machine.
+- Linux wants files that boot up apps to end in `.service` — that's how apps get started on the system.
+- The `sed` command, and `rsync`, which syncs/changes files or lines in remote files according to my local ones.
+
+## What went wrong
+
+- The AI review found **several missing requirements** in the requirements file that I'd overlooked.
+- I hit new things while setting up hosting — the `.service` file convention for booting apps was unfamiliar territory, so there was a learning curve.
+
+## Clearing up misconceptions
+
+> I used to think deleting the questions Gemini didn't solve right (or failed on) was a reasonable cleanup move. Actually, that's a bit aggressive — those failures are exactly the data you want to keep around to debug and improve.
+
+---
+---
+
+# Day 7 — Hosting: Tailscale Funnel & silly bugs · December 5, 2026, 5:00 PM
+
+## What I built today
+
+Moved into the messy phase: hosting. DevOps is really hard — connecting, deploying, talking to servers, adjusting them. This was hard for me, especially the first time.
+
+After a lot of editing, installing, and configuring, I discovered that **my router does not have port forwarding**, which is needed for Caddy. So I went after some research and found **Tailscale**, which makes a **funnel** for me. It was way easier because the base of connection was already built.
+
+Then I started the service, tested it, and found some silly bugs — like the Telegram bot not working. I examined the code and found I was **initializing the bot two times**, and that my internet connection was on **saver mode**, so it wasn't working fully well.
+
+Wondering for future things about deployment: how to update code and re-push it — we'll make a `deployment.sh` for that.
+
+## What I learned
+
+- **Port forwarding is a hard requirement for Caddy** (or any server you want reachable from the internet). If your router can't do it, that path is closed.
+- **Tailscale Funnel** solves this by routing traffic through Tailscale's servers — you don't need to touch your router at all. The connection base is already built for you.
+- When a service "sort of works," check the dumb stuff first: is something initialized twice? Is the machine throttling itself?
+
+## What went wrong
+
+- Spent a lot of time editing/installing/configuring before discovering the router **can't do port forwarding** — that should have been checked first.
+- Telegram bot was broken because the bot was being **initialized twice** in the code.
+- The machine's internet was on **saver mode**, so the connection wasn't working fully.
+
+## Clearing up misconceptions
+
+- **I used to think** hosting was mostly about writing config files and running a command. **Actually**, most of deployment is connectivity: getting the outside world to reach your machine at all.
+- **I used to think** "no port forwarding" meant I needed a VPS or a different router. **Actually**, a tunnel like Tailscale Funnel gives you a public endpoint without touching the router — and it took way less time than the config rabbit hole I was in.
+- **I used to think** saver/battery modes only affect performance. **Actually**, they can silently break your server's connectivity — the kind of bug that looks like your code is wrong when it isn't.
+
+---
+---

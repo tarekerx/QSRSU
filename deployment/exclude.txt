@@ -1,0 +1,18 @@
+# Copy exclude list — read by --exclude-from=deployment/exclude.txt
+# One pattern per line. No trailing slash: GNU tar matches the bare name only.
+.env
+.venv
+venv
+__pycache__
+*.pyc
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+images
+.git
+HANDOFF.md
+
+# 1. .env never leaves your laptop: secrets are only ever typed on the server.
+# 2. *.db and images are live data — copying them would overwrite the archive.
+# 3. Never add a trailing slash: ".venv/" matched nothing and shipped 130 MB.

@@ -18,15 +18,24 @@ import mimetypes
 import os
 from pathlib import Path
 
-from fastapi import FastAPI, HTTPException
-from fastapi.responses import FileResponse, HTMLResponse
-from fastapi.staticfiles import StaticFiles
-
-from db.database import get_question, list_questions
+from dotenv import load_dotenv
 
 # Paths are built from this file's location, so the server works no matter
 # which directory uvicorn is started from.
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
+
+# Load the same .env the bot uses BEFORE importing db.database: that module
+# reads DB_PATH once, at import time, so the environment must be populated
+# first. This is also what makes DASHBOARD_HOST / DASHBOARD_PORT / IMAGE_DIR
+# work when the dashboard is started by hand instead of through systemd.
+load_dotenv(PROJECT_ROOT / ".env")
+
+from fastapi import FastAPI, HTTPException  # noqa: E402
+from fastapi.responses import FileResponse, HTMLResponse  # noqa: E402
+from fastapi.staticfiles import StaticFiles  # noqa: E402
+
+from db.database import get_question, list_questions  # noqa: E402
+
 TEMPLATE_PATH = Path(__file__).resolve().parent / "templates" / "index.html"
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 
@@ -160,4 +169,12 @@ if __name__ == "__main__":
     # still `uvicorn dashboard.server:app --reload --port 8000`.
     import uvicorn
 
-    uvicorn.run("dashboard.server:app", host="127.0.0.1", port=8000, reload=True)
+    # Honour DASHBOARD_HOST / DASHBOARD_PORT from .env so this entry point and
+    # the systemd unit agree. reload is off: a service must not restart itself
+    # every time a file is copied in; use `uvicorn --reload` for development.
+    uvicorn.run(
+        "dashboard.server:app",
+        host=os.getenv("DASHBOARD_HOST", "127.0.0.1"),
+        port=int(os.getenv("DASHBOARD_PORT", "8000")),
+        reload=False,
+    )

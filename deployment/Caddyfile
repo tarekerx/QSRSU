@@ -1,0 +1,7 @@
+YOUR_SUBDOMAIN.duckdns.org {
+	reverse_proxy 127.0.0.1:8000
+}
+
+# Retired: kept for a network where TCP 80/443 can be forwarded to this server.
+# The live entry point is Tailscale Funnel — see deployment/DEPLOY.md.
+# Certificates are automatic: Caddy requests and renews them itself, no certbot.
